@@ -1,0 +1,2042 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061018">
+  <meta name="description" content="واجهة رادار احترافية لمشروع Arduino باستخدام حساس HC-SR04 ومحرك Servo واتصال Web Serial.">
+  <title>Ultrasonic Radar | Arduino</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #03080d;
+      --surface: rgba(8, 20, 29, 0.86);
+      --surface-strong: #0a1822;
+      --surface-soft: rgba(16, 38, 51, 0.62);
+      --border: rgba(137, 204, 218, 0.14);
+      --border-strong: rgba(79, 224, 214, 0.28);
+      --text: #e8f5f5;
+      --muted: #7f9ba3;
+      --cyan: #4fe0d6;
+      --cyan-bright: #8cfff4;
+      --cyan-soft: rgba(79, 224, 214, 0.12);
+      --green: #67e8a2;
+      --amber: #ffb84d;
+      --red: #ff5d63;
+      --red-soft: rgba(255, 93, 99, 0.13);
+      --shadow: 0 26px 70px rgba(0, 0, 0, 0.34);
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 13px;
+      --font-ui: "Segoe UI", Tahoma, Arial, sans-serif;
+      --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-height: 100%;
+      background: var(--bg);
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      font-family: var(--font-ui);
+      background:
+        radial-gradient(circle at 50% 35%, rgba(21, 89, 99, 0.18), transparent 38%),
+        radial-gradient(circle at 8% 90%, rgba(13, 80, 76, 0.12), transparent 27%),
+        linear-gradient(155deg, #07121a 0%, #03080d 46%, #050c12 100%);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      content: "";
+      pointer-events: none;
+      opacity: 0.25;
+      background-image:
+        linear-gradient(rgba(115, 198, 207, 0.032) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(115, 198, 207, 0.032) 1px, transparent 1px);
+      background-size: 34px 34px;
+      mask-image: linear-gradient(to bottom, black, transparent 92%);
+    }
+
+    button,
+    select,
+    input {
+      font: inherit;
+    }
+
+    button {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      width: min(1760px, 100%);
+      min-height: 100vh;
+      margin-inline: auto;
+      padding: 18px clamp(14px, 2vw, 30px) 24px;
+    }
+
+    .topbar {
+      display: flex;
+      min-height: 74px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: rgba(6, 16, 23, 0.72);
+      box-shadow: 0 16px 50px rgba(0, 0, 0, 0.18);
+      backdrop-filter: blur(20px);
+    }
+
+    .brand {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .brand-mark {
+      position: relative;
+      display: grid;
+      width: 45px;
+      height: 45px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid rgba(79, 224, 214, 0.36);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(79, 224, 214, 0.2), rgba(79, 224, 214, 0.03) 60%, transparent 61%);
+      box-shadow: inset 0 0 22px rgba(79, 224, 214, 0.08), 0 0 24px rgba(79, 224, 214, 0.08);
+    }
+
+    .brand-mark::before,
+    .brand-mark::after {
+      position: absolute;
+      content: "";
+      border-radius: 50%;
+    }
+
+    .brand-mark::before {
+      inset: 8px;
+      border: 1px dashed rgba(140, 255, 244, 0.48);
+      animation: spin 10s linear infinite;
+    }
+
+    .brand-mark::after {
+      width: 6px;
+      height: 6px;
+      background: var(--cyan-bright);
+      box-shadow: 0 0 12px var(--cyan);
+    }
+
+    .brand-copy {
+      min-width: 0;
+    }
+
+    .brand-copy h1 {
+      margin: 0;
+      overflow: hidden;
+      color: #f0ffff;
+      font-family: var(--font-mono);
+      font-size: clamp(0.94rem, 1.5vw, 1.18rem);
+      font-weight: 650;
+      letter-spacing: 0.12em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .brand-copy p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 0.76rem;
+      letter-spacing: 0.04em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .clock {
+      min-width: 92px;
+      color: #a9c0c5;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    .status-pill {
+      display: flex;
+      min-width: 126px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: #9cb1b7;
+      background: rgba(255, 255, 255, 0.025);
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #5f7379;
+      box-shadow: 0 0 0 4px rgba(95, 115, 121, 0.1);
+    }
+
+    .status-pill[data-state="connected"] {
+      border-color: rgba(103, 232, 162, 0.28);
+      color: var(--green);
+      background: rgba(103, 232, 162, 0.06);
+    }
+
+    .status-pill[data-state="connected"] .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(103, 232, 162, 0.1), 0 0 12px rgba(103, 232, 162, 0.65);
+      animation: statusPulse 1.8s ease-out infinite;
+    }
+
+    .status-pill[data-state="waiting"] {
+      border-color: rgba(255, 184, 77, 0.28);
+      color: var(--amber);
+    }
+
+    .status-pill[data-state="waiting"] .status-dot {
+      background: var(--amber);
+      box-shadow: 0 0 12px rgba(255, 184, 77, 0.55);
+    }
+
+    .status-pill[data-state="error"] {
+      border-color: rgba(255, 93, 99, 0.3);
+      color: var(--red);
+    }
+
+    .status-pill[data-state="error"] .status-dot {
+      background: var(--red);
+    }
+
+    .icon-button,
+    .ghost-button,
+    .primary-button,
+    .danger-button {
+      border: 1px solid transparent;
+      border-radius: 11px;
+      cursor: pointer;
+      transition: 160ms ease;
+    }
+
+    .icon-button {
+      display: grid;
+      width: 39px;
+      height: 39px;
+      place-items: center;
+      border-color: var(--border);
+      color: #aac2c6;
+      background: rgba(255, 255, 255, 0.025);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .icon-button:hover,
+    .ghost-button:hover {
+      border-color: rgba(79, 224, 214, 0.3);
+      color: var(--cyan-bright);
+      background: rgba(79, 224, 214, 0.07);
+      transform: translateY(-1px);
+    }
+
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.44;
+      transform: none !important;
+    }
+
+    .dashboard {
+      --dashboard-height: clamp(700px, calc(100dvh - 132px), 860px);
+      display: grid;
+      grid-template-areas: "events radar controls";
+      grid-template-columns: 292px minmax(460px, 1fr) 292px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel,
+    .radar-card {
+      height: var(--dashboard-height);
+      min-height: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      padding: 17px;
+    }
+
+    .controls-panel {
+      grid-area: controls;
+    }
+
+    .events-panel {
+      grid-area: events;
+      overflow: hidden;
+    }
+
+    .panel-heading,
+    .radar-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .panel-heading {
+      margin-bottom: 14px;
+    }
+
+    .eyebrow {
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .panel-heading h2,
+    .radar-heading h2 {
+      margin: 4px 0 0;
+      font-size: 0.96rem;
+      font-weight: 650;
+    }
+
+    .connection-card {
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: linear-gradient(145deg, rgba(79, 224, 214, 0.06), rgba(255, 255, 255, 0.018));
+    }
+
+    .connection-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+
+    .connection-meta strong {
+      overflow: hidden;
+      color: #bcd3d6;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 500;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .primary-button,
+    .danger-button,
+    .ghost-button {
+      min-height: 42px;
+      padding: 0 14px;
+      font-size: 0.8rem;
+      font-weight: 650;
+    }
+
+    .primary-button {
+      width: 100%;
+      border-color: rgba(79, 224, 214, 0.36);
+      color: #001514;
+      background: linear-gradient(135deg, var(--cyan-bright), var(--cyan));
+      box-shadow: 0 10px 28px rgba(79, 224, 214, 0.12);
+    }
+
+    .primary-button:hover {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+      box-shadow: 0 13px 34px rgba(79, 224, 214, 0.18);
+    }
+
+    .danger-button {
+      width: 100%;
+      border-color: rgba(255, 93, 99, 0.26);
+      color: #ff8b90;
+      background: rgba(255, 93, 99, 0.07);
+    }
+
+    .ghost-button {
+      border-color: var(--border);
+      color: #a8c0c4;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .button-stack {
+      display: grid;
+      gap: 8px;
+    }
+
+    .section-divider {
+      height: 1px;
+      margin: 18px 0;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+    }
+
+    .control-group {
+      display: grid;
+      gap: 13px;
+    }
+
+    .control-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #bad0d3;
+      font-size: 0.75rem;
+    }
+
+    .control-label output {
+      color: var(--cyan-bright);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+    }
+
+    select {
+      width: 100%;
+      height: 40px;
+      padding: 0 11px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #d7e9eb;
+      background: #0b1b25;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 42px;
+      padding: 0 2px;
+      color: #bad0d3;
+      font-size: 0.76rem;
+    }
+
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 23px;
+      flex: 0 0 auto;
+    }
+
+    .switch input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .switch span {
+      position: absolute;
+      inset: 0;
+      border: 1px solid rgba(130, 166, 173, 0.24);
+      border-radius: 999px;
+      background: #10232d;
+      cursor: pointer;
+      transition: 180ms ease;
+    }
+
+    .switch span::after {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 15px;
+      height: 15px;
+      content: "";
+      border-radius: 50%;
+      background: #769098;
+      transition: 180ms ease;
+    }
+
+    .switch input:checked + span {
+      border-color: rgba(79, 224, 214, 0.48);
+      background: rgba(79, 224, 214, 0.17);
+    }
+
+    .switch input:checked + span::after {
+      right: 22px;
+      background: var(--cyan-bright);
+      box-shadow: 0 0 10px rgba(79, 224, 214, 0.56);
+    }
+
+    .hint {
+      margin-top: auto;
+      padding: 12px;
+      border: 1px dashed rgba(137, 204, 218, 0.16);
+      border-radius: 11px;
+      color: #748f96;
+      background: rgba(255, 255, 255, 0.015);
+      font-size: 0.69rem;
+      line-height: 1.8;
+    }
+
+    .hint code {
+      color: #9feee8;
+      font-family: var(--font-mono);
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    .radar-card {
+      position: relative;
+      grid-area: radar;
+      min-width: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 63%, rgba(21, 114, 117, 0.1), transparent 42%),
+        linear-gradient(180deg, rgba(9, 22, 31, 0.96), rgba(4, 12, 18, 0.96));
+    }
+
+    .radar-card::after {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      content: "";
+      pointer-events: none;
+      opacity: 0.16;
+      background: repeating-linear-gradient(to bottom, transparent 0, transparent 3px, rgba(180, 255, 249, 0.032) 4px);
+      mix-blend-mode: screen;
+    }
+
+    .radar-heading {
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      z-index: 4;
+      min-height: 72px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(to bottom, rgba(7, 18, 26, 0.96), rgba(7, 18, 26, 0.58), transparent);
+    }
+
+    .live-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid rgba(79, 224, 214, 0.16);
+      border-radius: 999px;
+      color: #789399;
+      background: rgba(79, 224, 214, 0.035);
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.08em;
+    }
+
+    .live-chip::before {
+      width: 6px;
+      height: 6px;
+      content: "";
+      border-radius: 50%;
+      background: #61777c;
+    }
+
+    .live-chip.active {
+      color: var(--green);
+    }
+
+    .live-chip.active::before {
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+
+    .radar-stage {
+      position: absolute;
+      inset: 74px 8px 78px;
+    }
+
+    #radarCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .target-banner {
+      position: absolute;
+      top: 93px;
+      left: 50%;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 13px;
+      border: 1px solid rgba(79, 224, 214, 0.16);
+      border-radius: 999px;
+      color: #7d999f;
+      background: rgba(4, 14, 20, 0.82);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      opacity: 0.86;
+      transform: translateX(-50%);
+      transition: 180ms ease;
+      backdrop-filter: blur(10px);
+    }
+
+    .target-banner.detected {
+      border-color: rgba(255, 93, 99, 0.42);
+      color: #ff8b90;
+      background: rgba(74, 15, 20, 0.74);
+      box-shadow: 0 0 26px rgba(255, 93, 99, 0.11);
+      opacity: 1;
+    }
+
+    .target-banner span:first-child {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 9px currentColor;
+    }
+
+    .radar-footer {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 4;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      min-height: 66px;
+      border-top: 1px solid var(--border);
+      background: rgba(5, 15, 22, 0.9);
+      backdrop-filter: blur(14px);
+    }
+
+    .footer-stat {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .footer-stat + .footer-stat {
+      border-right: 1px solid var(--border);
+    }
+
+    .footer-stat span {
+      color: var(--muted);
+      font-size: 0.66rem;
+    }
+
+    .footer-stat strong {
+      color: #d5edef;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 550;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .metric {
+      min-height: 96px;
+      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.018);
+      transition: 180ms ease;
+    }
+
+    .metric.alert {
+      border-color: rgba(255, 93, 99, 0.3);
+      background: var(--red-soft);
+      box-shadow: inset 0 0 25px rgba(255, 93, 99, 0.04);
+    }
+
+    .metric-label {
+      display: block;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 0.66rem;
+    }
+
+    .metric-value {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      direction: ltr;
+      font-family: var(--font-mono);
+    }
+
+    .metric-value strong {
+      color: #efffff;
+      font-size: 1.45rem;
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    .metric-value small {
+      color: var(--cyan);
+      font-size: 0.65rem;
+    }
+
+    .target-state {
+      color: #81999f !important;
+      font-size: 0.92rem !important;
+      letter-spacing: 0.03em;
+    }
+
+    .metric.alert .target-state {
+      color: #ff858a !important;
+    }
+
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 18px 0 10px;
+    }
+
+    .log-header h3 {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .log-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-button {
+      min-height: 29px;
+      padding: 0 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: #819ba1;
+      background: rgba(255, 255, 255, 0.02);
+      cursor: pointer;
+      font-size: 0.64rem;
+    }
+
+    .mini-button:hover {
+      border-color: var(--border-strong);
+      color: var(--cyan-bright);
+    }
+
+    .event-log {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+      flex-direction: column;
+      gap: 7px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      scrollbar-color: rgba(79, 224, 214, 0.22) transparent;
+      contain: layout paint;
+      overflow-anchor: none;
+    }
+
+    .empty-log {
+      display: grid;
+      min-height: 160px;
+      place-items: center;
+      border: 1px dashed rgba(137, 204, 218, 0.13);
+      border-radius: 12px;
+      color: #59737a;
+      font-size: 0.72rem;
+      text-align: center;
+    }
+
+    .event-item {
+      display: grid;
+      grid-template-columns: 7px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border: 1px solid rgba(255, 93, 99, 0.13);
+      border-radius: 10px;
+      background: rgba(255, 93, 99, 0.035);
+      animation: eventIn 220ms ease-out;
+    }
+
+    .event-indicator {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 9px rgba(255, 93, 99, 0.7);
+    }
+
+    .event-copy strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #e9f7f7;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 500;
+      direction: ltr;
+      text-align: right;
+    }
+
+    .event-copy span,
+    .event-time {
+      color: #6f8990;
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+    }
+
+    .browser-warning {
+      display: none;
+      margin-bottom: 16px;
+      padding: 12px 15px;
+      border: 1px solid rgba(255, 184, 77, 0.26);
+      border-radius: 12px;
+      color: #f6c879;
+      background: rgba(255, 184, 77, 0.06);
+      font-size: 0.76rem;
+      line-height: 1.7;
+    }
+
+    .browser-warning.show {
+      display: block;
+    }
+
+    .toast-region {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      z-index: 50;
+      display: grid;
+      width: min(360px, calc(100vw - 40px));
+      gap: 8px;
+      direction: rtl;
+    }
+
+    .toast {
+      padding: 12px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      color: #cfe4e6;
+      background: rgba(8, 24, 32, 0.96);
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.35);
+      font-size: 0.76rem;
+      line-height: 1.6;
+      animation: toastIn 200ms ease-out;
+      backdrop-filter: blur(14px);
+    }
+
+    .toast.error {
+      border-color: rgba(255, 93, 99, 0.32);
+    }
+
+    dialog {
+      width: min(540px, calc(100% - 28px));
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      color: var(--text);
+      background: #091923;
+      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.66);
+    }
+
+    dialog::backdrop {
+      background: rgba(0, 5, 8, 0.76);
+      backdrop-filter: blur(7px);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 17px 19px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .modal-body {
+      padding: 18px 20px 22px;
+      color: #9bb3b8;
+      font-size: 0.8rem;
+      line-height: 1.9;
+    }
+
+    .modal-body ol {
+      margin: 0;
+      padding-right: 20px;
+    }
+
+    .modal-body code {
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--cyan-bright);
+      background: rgba(79, 224, 214, 0.08);
+      font-family: var(--font-mono);
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes statusPulse {
+      70%, 100% { box-shadow: 0 0 0 9px rgba(103, 232, 162, 0), 0 0 12px rgba(103, 232, 162, 0.65); }
+    }
+
+    @keyframes eventIn {
+      from { opacity: 0; transform: translateY(-5px); }
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+    }
+
+    @media (max-width: 1180px) {
+      .dashboard {
+        grid-template-areas:
+          "radar radar"
+          "controls events";
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .radar-card {
+        height: 650px;
+        min-height: 650px;
+      }
+
+      .panel {
+        height: 560px;
+        min-height: 560px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .app {
+        padding: 10px 10px 18px;
+      }
+
+      .topbar {
+        min-height: auto;
+        align-items: flex-start;
+        padding: 12px;
+      }
+
+      .brand-copy p,
+      .clock,
+      #fullscreenButton {
+        display: none;
+      }
+
+      .status-pill {
+        min-width: 0;
+        padding-inline: 9px;
+      }
+
+      .status-pill span:last-child {
+        display: none;
+      }
+
+      .dashboard {
+        grid-template-areas:
+          "radar"
+          "controls"
+          "events";
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .radar-card {
+        height: 430px;
+        min-height: 430px;
+        border-radius: 18px;
+      }
+
+      .radar-heading {
+        min-height: 64px;
+        padding: 13px 14px;
+      }
+
+      .radar-stage {
+        inset: 64px 2px 70px;
+      }
+
+      .target-banner {
+        top: 75px;
+      }
+
+      .radar-footer {
+        min-height: 62px;
+      }
+
+      .footer-stat {
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .panel {
+        height: auto;
+        min-height: auto;
+      }
+
+      .events-panel {
+        height: 500px;
+        min-height: 500px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div class="brand-copy">
+          <h1>ULTRASONIC RADAR</h1>
+          <p>Arduino · HC-SR04 · Real-time Web Serial</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <time class="clock" id="clock" title="الوقت الحالي">--:--:--</time>
+        <div class="status-pill" id="connectionStatus" data-state="offline" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connectionStatusText">غير متصل</span>
+        </div>
+        <button class="icon-button" id="helpButton" type="button" title="طريقة التشغيل" aria-label="طريقة التشغيل">?</button>
+        <button class="icon-button" id="fullscreenButton" type="button" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button>
+      </div>
+    </header>
+
+    <div class="browser-warning" id="browserWarning" role="alert"></div>
+
+    <section class="dashboard" aria-label="لوحة الرادار">
+      <aside class="panel controls-panel" aria-labelledby="controlsTitle">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">System control</span>
+            <h2 id="controlsTitle">التحكم والاتصال</h2>
+          </div>
+        </div>
+
+        <div class="connection-card">
+          <div class="connection-meta">
+            <span>منفذ الجهاز</span>
+            <strong id="portName">لم يتم الاختيار</strong>
+          </div>
+          <div class="button-stack">
+            <button class="primary-button" id="connectButton" type="button">اتصال بالأردوينو</button>
+            <button class="danger-button" id="disconnectButton" type="button" disabled>قطع الاتصال</button>
+          </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div class="control-group">
+          <div>
+            <div class="control-label">
+              <label for="rangeSelect">نطاق العرض</label>
+              <output id="rangeOutput" for="rangeSelect">100 cm</output>
+            </div>
+            <select id="rangeSelect">
+              <option value="40">40 cm — قريب</option>
+              <option value="100" selected>100 cm — قياسي</option>
+              <option value="200">200 cm — متوسط</option>
+              <option value="400">400 cm — كامل</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="control-label">
+              <label for="thresholdInput">حد التنبيه</label>
+              <output id="thresholdOutput" for="thresholdInput">40 cm</output>
+            </div>
+            <input id="thresholdInput" type="range" min="5" max="100" value="40" step="5">
+          </div>
+
+          <div class="switch-row">
+            <span>أثر الأهداف السابقة</span>
+            <label class="switch">
+              <input id="trailToggle" type="checkbox" checked>
+              <span aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <div class="switch-row">
+            <span>التنبيه الصوتي</span>
+            <label class="switch">
+              <input id="soundToggle" type="checkbox">
+              <span aria-hidden="true"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="hint">
+          سرعة الاتصال ثابتة على <code>9600 baud</code>.<br>
+          صيغة البيانات المطلوبة: <code>angle,distance</code><br>
+          مثال: <code>90,35</code>
+        </div>
+      </aside>
+
+      <section class="radar-card" aria-labelledby="radarTitle">
+        <div class="radar-heading">
+          <div>
+            <span class="eyebrow">Live surveillance</span>
+            <h2 id="radarTitle">منطقة المسح</h2>
+          </div>
+          <div class="live-chip" id="liveChip">STANDBY</div>
+        </div>
+
+        <div class="target-banner" id="targetBanner" role="status" aria-live="polite">
+          <span aria-hidden="true"></span>
+          <strong id="targetBannerText">NO TARGET</strong>
+        </div>
+
+        <div class="radar-stage" id="radarStage">
+          <canvas id="radarCanvas" role="img" aria-label="رسم حي لزاوية السيرفو والمسافة المقاسة"></canvas>
+        </div>
+
+        <div class="radar-footer">
+          <div class="footer-stat">
+            <span>معدل البيانات</span>
+            <strong id="sampleRate">0 pkt/s</strong>
+          </div>
+          <div class="footer-stat">
+            <span>الاتصال</span>
+            <strong>9600 baud</strong>
+          </div>
+          <div class="footer-stat">
+            <span>آخر تحديث</span>
+            <strong id="lastUpdate">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel events-panel" aria-labelledby="telemetryTitle">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Telemetry</span>
+            <h2 id="telemetryTitle">القراءات المباشرة</h2>
+          </div>
+        </div>
+
+        <div class="metric-grid">
+          <article class="metric" id="targetMetric">
+            <span class="metric-label">حالة الهدف</span>
+            <div class="metric-value">
+              <strong class="target-state" id="targetState">CLEAR</strong>
+            </div>
+          </article>
+          <article class="metric">
+            <span class="metric-label">المسافة</span>
+            <div class="metric-value">
+              <strong id="distanceValue">--</strong>
+              <small>cm</small>
+            </div>
+          </article>
+          <article class="metric">
+            <span class="metric-label">زاوية المسح</span>
+            <div class="metric-value">
+              <strong id="angleValue">--</strong>
+              <small>deg</small>
+            </div>
+          </article>
+          <article class="metric">
+            <span class="metric-label">مرات الكشف</span>
+            <div class="metric-value">
+              <strong id="eventCount">0</strong>
+              <small>events</small>
+            </div>
+          </article>
+        </div>
+
+        <div class="log-header">
+          <h3>سجل الاكتشافات</h3>
+          <div class="log-actions">
+            <button class="mini-button" id="exportButton" type="button" title="تصدير CSV">تصدير</button>
+            <button class="mini-button" id="clearButton" type="button">مسح</button>
+          </div>
+        </div>
+
+        <div class="event-log" id="eventLog" aria-live="polite">
+          <div class="empty-log" id="emptyLog">لا توجد أهداف مسجلة حتى الآن</div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="helpDialog">
+    <div class="modal-head">
+      <h2>طريقة تشغيل الرادار</h2>
+      <button class="icon-button" id="closeHelpButton" type="button" aria-label="إغلاق">×</button>
+    </div>
+    <div class="modal-body">
+      <ol>
+        <li>ارفع كود الأردوينو الذي يرسل الزاوية والمسافة بصيغة <code>90,35</code>.</li>
+        <li>أغلق <code>Serial Monitor</code> وأي برنامج يستخدم منفذ الأردوينو.</li>
+        <li>افتح الصفحة في Chrome أو Edge واضغط «اتصال بالأردوينو».</li>
+        <li>اختر منفذ الأردوينو من نافذة المتصفح. لا تحتاج كتابة رقم <code>COM</code> داخل الصفحة.</li>
+        <li>عدّل نطاق العرض وحد التنبيه بما يناسب مساحة التجربة.</li>
+      </ol>
+    </div>
+  </dialog>
+
+  <noscript>هذه الصفحة تحتاج JavaScript لاستقبال بيانات الأردوينو ورسم الرادار.</noscript>
+
+  <script>
+    "use strict";
+
+    const SERIAL_BAUD_RATE = 9600;
+    const BLIP_LIFETIME_MS = 2800;
+    const DETECTION_RELEASE_MS = 520;
+    const MAX_LOG_ITEMS = 30;
+
+    const dom = {
+      canvas: document.getElementById("radarCanvas"),
+      radarStage: document.getElementById("radarStage"),
+      connectButton: document.getElementById("connectButton"),
+      disconnectButton: document.getElementById("disconnectButton"),
+      connectionStatus: document.getElementById("connectionStatus"),
+      connectionStatusText: document.getElementById("connectionStatusText"),
+      browserWarning: document.getElementById("browserWarning"),
+      portName: document.getElementById("portName"),
+      liveChip: document.getElementById("liveChip"),
+      rangeSelect: document.getElementById("rangeSelect"),
+      rangeOutput: document.getElementById("rangeOutput"),
+      thresholdInput: document.getElementById("thresholdInput"),
+      thresholdOutput: document.getElementById("thresholdOutput"),
+      trailToggle: document.getElementById("trailToggle"),
+      soundToggle: document.getElementById("soundToggle"),
+      targetMetric: document.getElementById("targetMetric"),
+      targetState: document.getElementById("targetState"),
+      distanceValue: document.getElementById("distanceValue"),
+      angleValue: document.getElementById("angleValue"),
+      eventCount: document.getElementById("eventCount"),
+      targetBanner: document.getElementById("targetBanner"),
+      targetBannerText: document.getElementById("targetBannerText"),
+      eventLog: document.getElementById("eventLog"),
+      emptyLog: document.getElementById("emptyLog"),
+      exportButton: document.getElementById("exportButton"),
+      clearButton: document.getElementById("clearButton"),
+      sampleRate: document.getElementById("sampleRate"),
+      lastUpdate: document.getElementById("lastUpdate"),
+      clock: document.getElementById("clock"),
+      fullscreenButton: document.getElementById("fullscreenButton"),
+      helpButton: document.getElementById("helpButton"),
+      helpDialog: document.getElementById("helpDialog"),
+      closeHelpButton: document.getElementById("closeHelpButton"),
+      toastRegion: document.getElementById("toastRegion")
+    };
+
+    const ctx = dom.canvas.getContext("2d");
+
+    const state = {
+      port: null,
+      reader: null,
+      readLoopPromise: null,
+      connected: false,
+      manualDisconnect: false,
+      serialBuffer: "",
+      rawAngle: 90,
+      displayAngle: 90,
+      previousAngle: 90,
+      direction: 1,
+      distance: 0,
+      hasReading: false,
+      lastPacketAt: 0,
+      lastThreatAt: 0,
+      detectionActive: false,
+      sampleCounter: 0,
+      samplesPerSecond: 0,
+      eventCounter: 0,
+      blips: [],
+      events: [],
+      maxRange: 100,
+      threshold: 40,
+      showTrail: true,
+      soundEnabled: false,
+      audioContext: null,
+      canvasWidth: 0,
+      canvasHeight: 0,
+      dpr: 1
+    };
+
+    function loadPreferences() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("ultrasonicRadarPreferences") || "{}");
+        if ([40, 100, 200, 400].includes(Number(saved.maxRange))) {
+          state.maxRange = Number(saved.maxRange);
+        }
+        if (Number.isFinite(Number(saved.threshold))) {
+          state.threshold = Math.max(5, Math.min(state.maxRange, Number(saved.threshold)));
+        }
+        state.showTrail = saved.showTrail !== false;
+        state.soundEnabled = saved.soundEnabled === true;
+      } catch {
+        // Invalid saved settings are safely ignored.
+      }
+
+      syncControlsFromState();
+    }
+
+    function savePreferences() {
+      localStorage.setItem("ultrasonicRadarPreferences", JSON.stringify({
+        maxRange: state.maxRange,
+        threshold: state.threshold,
+        showTrail: state.showTrail,
+        soundEnabled: state.soundEnabled
+      }));
+    }
+
+    function syncControlsFromState() {
+      dom.rangeSelect.value = String(state.maxRange);
+      dom.rangeOutput.value = `${state.maxRange} cm`;
+      dom.thresholdInput.max = String(state.maxRange);
+      dom.thresholdInput.value = String(state.threshold);
+      dom.thresholdOutput.value = `${state.threshold} cm`;
+      dom.trailToggle.checked = state.showTrail;
+      dom.soundToggle.checked = state.soundEnabled;
+    }
+
+    function setConnectionState(kind, text) {
+      dom.connectionStatus.dataset.state = kind;
+      dom.connectionStatusText.textContent = text;
+    }
+
+    function setControlsConnected(connected) {
+      dom.connectButton.disabled = connected;
+      dom.disconnectButton.disabled = !connected;
+      dom.liveChip.classList.toggle("active", connected);
+      dom.liveChip.textContent = connected ? "LIVE SCAN" : "STANDBY";
+    }
+
+    function describePort(port) {
+      if (!port || typeof port.getInfo !== "function") return "USB Serial";
+      const info = port.getInfo();
+      const vendor = info.usbVendorId?.toString(16).toUpperCase().padStart(4, "0");
+      const product = info.usbProductId?.toString(16).toUpperCase().padStart(4, "0");
+      return vendor && product ? `USB ${vendor}:${product}` : "USB Serial";
+    }
+
+    function checkBrowserSupport() {
+      const messages = [];
+      if (!("serial" in navigator)) {
+        messages.push("المتصفح الحالي لا يدعم Web Serial. افتح الصفحة في Google Chrome أو Microsoft Edge على الكمبيوتر.");
+      }
+      if (!window.isSecureContext) {
+        messages.push("الاتصال التسلسلي يحتاج صفحة HTTPS أو localhost. رابط GitHub Pages مناسب لذلك.");
+      }
+
+      if (messages.length) {
+        dom.browserWarning.textContent = messages.join(" ");
+        dom.browserWarning.classList.add("show");
+        dom.connectButton.disabled = true;
+      }
+    }
+
+    async function connectSerial() {
+      if (!("serial" in navigator)) return;
+
+      dom.connectButton.disabled = true;
+      setConnectionState("waiting", "بانتظار اختيار المنفذ");
+
+      try {
+        const selectedPort = await navigator.serial.requestPort();
+        await selectedPort.open({ baudRate: SERIAL_BAUD_RATE });
+
+        state.port = selectedPort;
+        state.connected = true;
+        state.manualDisconnect = false;
+        state.serialBuffer = "";
+        state.lastPacketAt = 0;
+
+        if (state.soundEnabled) {
+          ensureAudioContext().catch(() => {
+            state.soundEnabled = false;
+            dom.soundToggle.checked = false;
+            savePreferences();
+          });
+        }
+
+        dom.portName.textContent = describePort(selectedPort);
+        setConnectionState("waiting", "متصل — بانتظار البيانات");
+        setControlsConnected(true);
+        showToast("تم الاتصال بالأردوينو. يبدأ استقبال البيانات بعد إعادة تشغيل اللوحة.");
+
+        state.readLoopPromise = readSerialLoop();
+      } catch (error) {
+        state.connected = false;
+        setControlsConnected(false);
+
+        if (error?.name === "NotFoundError") {
+          setConnectionState("offline", "غير متصل");
+          showToast("لم يتم اختيار أي منفذ.");
+        } else {
+          console.error("Serial connection failed:", error);
+          setConnectionState("error", "فشل الاتصال");
+          showToast(serialErrorMessage(error), true);
+        }
+      } finally {
+        if (!state.connected) dom.connectButton.disabled = false;
+      }
+    }
+
+    async function readSerialLoop() {
+      const decoder = new TextDecoder();
+
+      try {
+        while (state.port?.readable && state.connected) {
+          state.reader = state.port.readable.getReader();
+
+          try {
+            while (state.connected) {
+              const { value, done } = await state.reader.read();
+              if (done) break;
+              if (!value) continue;
+
+              state.serialBuffer += decoder.decode(value, { stream: true });
+              const lines = state.serialBuffer.split("\n");
+              state.serialBuffer = lines.pop() || "";
+
+              for (const line of lines) {
+                processSerialLine(line.replace("\r", "").trim());
+              }
+            }
+          } finally {
+            state.reader.releaseLock();
+            state.reader = null;
+          }
+        }
+      } catch (error) {
+        if (state.connected && !state.manualDisconnect) {
+          console.error("Serial read failed:", error);
+          showToast("انقطع استقبال البيانات من الأردوينو.", true);
+          await finishDisconnect(true);
+        }
+      }
+    }
+
+    async function disconnectSerial() {
+      if (!state.port) return;
+      state.manualDisconnect = true;
+      state.connected = false;
+
+      try {
+        if (state.reader) await state.reader.cancel();
+        if (state.readLoopPromise) await state.readLoopPromise;
+        if (state.port.readable || state.port.writable) await state.port.close();
+      } catch (error) {
+        console.warn("Serial close warning:", error);
+      } finally {
+        await finishDisconnect(false);
+        showToast("تم قطع الاتصال.");
+      }
+    }
+
+    async function finishDisconnect(unexpected) {
+      state.connected = false;
+      state.reader = null;
+      state.readLoopPromise = null;
+      state.port = null;
+      state.serialBuffer = "";
+      state.hasReading = false;
+      state.detectionActive = false;
+      state.lastThreatAt = 0;
+
+      dom.portName.textContent = "لم يتم الاختيار";
+      setControlsConnected(false);
+      setConnectionState(unexpected ? "error" : "offline", unexpected ? "انقطع الاتصال" : "غير متصل");
+      updateTelemetry();
+    }
+
+    function serialErrorMessage(error) {
+      if (error?.name === "NetworkError") {
+        return "تعذر فتح المنفذ. أغلق Serial Monitor أو أي برنامج يستخدم الأردوينو ثم حاول مجددًا.";
+      }
+      if (error?.name === "InvalidStateError") {
+        return "المنفذ مستخدم حاليًا أو مفتوح مسبقًا.";
+      }
+      return `تعذر الاتصال: ${error?.message || "خطأ غير معروف"}`;
+    }
+
+    function processSerialLine(line) {
+      if (!line) return;
+      const match = line.match(/^\s*(\d{1,3})\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (!match) return;
+
+      const nextAngle = Number(match[1]);
+      const nextDistance = Number(match[2]);
+
+      if (!Number.isFinite(nextAngle) || !Number.isFinite(nextDistance)) return;
+      if (nextAngle < 0 || nextAngle > 180 || nextDistance < 0 || nextDistance > 1000) return;
+
+      state.direction = nextAngle === state.previousAngle
+        ? state.direction
+        : Math.sign(nextAngle - state.previousAngle);
+      state.previousAngle = nextAngle;
+      state.rawAngle = nextAngle;
+      state.distance = nextDistance;
+      state.hasReading = true;
+      state.lastPacketAt = performance.now();
+      state.sampleCounter += 1;
+
+      setConnectionState("connected", "متصل ويستقبل البيانات");
+
+      const validTarget = nextDistance > 0 && nextDistance <= state.maxRange;
+      const isThreat = nextDistance > 0 && nextDistance <= state.threshold;
+
+      if (validTarget) {
+        state.blips.push({
+          angle: nextAngle,
+          distance: nextDistance,
+          threat: isThreat,
+          createdAt: performance.now()
+        });
+
+        if (state.blips.length > 320) state.blips.splice(0, state.blips.length - 320);
+      }
+
+      if (isThreat) {
+        state.lastThreatAt = performance.now();
+        if (!state.detectionActive) {
+          state.detectionActive = true;
+          registerDetection(nextAngle, nextDistance);
+        }
+      }
+
+      updateTelemetry();
+    }
+
+    function registerDetection(angle, distance) {
+      const now = new Date();
+      const event = {
+        id: Date.now(),
+        angle,
+        distance,
+        time: now.toLocaleTimeString("ar-SA", { hour12: false }),
+        isoTime: now.toISOString()
+      };
+
+      state.eventCounter += 1;
+      state.events.unshift(event);
+      if (state.events.length > MAX_LOG_ITEMS) state.events.length = MAX_LOG_ITEMS;
+
+      dom.eventCount.textContent = String(state.eventCounter);
+      renderEventLog();
+      playAlertTone();
+    }
+
+    function renderEventLog() {
+      dom.eventLog.replaceChildren();
+
+      if (!state.events.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-log";
+        empty.textContent = "لا توجد أهداف مسجلة حتى الآن";
+        dom.eventLog.appendChild(empty);
+        return;
+      }
+
+      for (const event of state.events) {
+        const item = document.createElement("article");
+        item.className = "event-item";
+
+        const indicator = document.createElement("span");
+        indicator.className = "event-indicator";
+        indicator.setAttribute("aria-hidden", "true");
+
+        const copy = document.createElement("div");
+        copy.className = "event-copy";
+
+        const main = document.createElement("strong");
+        main.textContent = `${event.distance.toFixed(0)} cm  ·  ${event.angle.toFixed(0)}°`;
+
+        const caption = document.createElement("span");
+        caption.textContent = "هدف داخل حد التنبيه";
+
+        const time = document.createElement("time");
+        time.className = "event-time";
+        time.dateTime = event.isoTime;
+        time.textContent = event.time;
+
+        copy.append(main, caption);
+        item.append(indicator, copy, time);
+        dom.eventLog.appendChild(item);
+      }
+    }
+
+    function clearEvents() {
+      state.events = [];
+      state.eventCounter = 0;
+      state.blips = [];
+      dom.eventCount.textContent = "0";
+      renderEventLog();
+      showToast("تم مسح سجل الاكتشافات.");
+    }
+
+    function exportEvents() {
+      if (!state.events.length) {
+        showToast("لا توجد اكتشافات لتصديرها.");
+        return;
+      }
+
+      const rows = [
+        ["timestamp", "angle_deg", "distance_cm"],
+        ...state.events.slice().reverse().map(event => [event.isoTime, event.angle, event.distance])
+      ];
+      const csv = rows.map(row => row.join(",")).join("\n");
+      const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `radar-detections-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast("تم تجهيز سجل الاكتشافات بصيغة CSV.");
+    }
+
+    async function ensureAudioContext() {
+      if (!state.audioContext) {
+        state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (state.audioContext.state === "suspended") await state.audioContext.resume();
+    }
+
+    async function playAlertTone() {
+      if (!state.soundEnabled) return;
+
+      try {
+        await ensureAudioContext();
+        const audio = state.audioContext;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        const start = audio.currentTime;
+
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(760, start);
+        oscillator.frequency.exponentialRampToValueAtTime(980, start + 0.12);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.12, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.19);
+
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(start);
+        oscillator.stop(start + 0.2);
+      } catch (error) {
+        console.warn("Audio alert unavailable:", error);
+      }
+    }
+
+    function updateTelemetry() {
+      const hasData = state.connected && state.hasReading;
+      const recentlyDetected = state.detectionActive;
+
+      dom.angleValue.textContent = hasData ? Math.round(state.rawAngle) : "--";
+      dom.distanceValue.textContent = hasData && state.distance > 0 ? Math.round(state.distance) : "--";
+      dom.lastUpdate.textContent = state.lastPacketAt ? `${Math.max(0, Math.round((performance.now() - state.lastPacketAt) / 1000))}s` : "—";
+
+      dom.targetMetric.classList.toggle("alert", recentlyDetected);
+      dom.targetState.textContent = recentlyDetected ? "DETECTED" : "CLEAR";
+      dom.targetBanner.classList.toggle("detected", recentlyDetected);
+      dom.targetBannerText.textContent = recentlyDetected ? "TARGET DETECTED" : "NO TARGET";
+    }
+
+    function resizeCanvas() {
+      const rect = dom.radarStage.getBoundingClientRect();
+      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.canvasWidth = Math.max(1, rect.width);
+      state.canvasHeight = Math.max(1, rect.height);
+      dom.canvas.width = Math.round(state.canvasWidth * state.dpr);
+      dom.canvas.height = Math.round(state.canvasHeight * state.dpr);
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    }
+
+    function polarPoint(cx, cy, radius, degrees) {
+      const radians = degrees * Math.PI / 180;
+      return {
+        x: cx + radius * Math.cos(radians),
+        y: cy - radius * Math.sin(radians)
+      };
+    }
+
+    function drawRadarFrame(timestamp) {
+      const width = state.canvasWidth;
+      const height = state.canvasHeight;
+      if (!width || !height) {
+        requestAnimationFrame(drawRadarFrame);
+        return;
+      }
+
+      ctx.clearRect(0, 0, width, height);
+
+      const compact = width < 560;
+      const sidePadding = compact ? 15 : 34;
+      const bottomPadding = compact ? 27 : 36;
+      const centerX = width / 2;
+      const centerY = height - bottomPadding;
+      const radius = Math.max(40, Math.min(width / 2 - sidePadding, height - (compact ? 64 : 78)));
+
+      drawAmbientGlow(centerX, centerY, radius);
+      drawGrid(centerX, centerY, radius, compact);
+
+      if (state.connected) {
+        const difference = state.rawAngle - state.displayAngle;
+        state.displayAngle += difference * 0.22;
+        drawSweep(centerX, centerY, radius, state.displayAngle, timestamp);
+      } else {
+        drawStandbySweep(centerX, centerY, radius, timestamp);
+      }
+
+      drawBlips(centerX, centerY, radius, timestamp);
+      drawOrigin(centerX, centerY, timestamp);
+
+      if (state.detectionActive && timestamp - state.lastThreatAt > DETECTION_RELEASE_MS) {
+        state.detectionActive = false;
+        updateTelemetry();
+      }
+
+      state.blips = state.blips.filter(blip => timestamp - blip.createdAt < BLIP_LIFETIME_MS);
+      requestAnimationFrame(drawRadarFrame);
+    }
+
+    function drawAmbientGlow(cx, cy, radius) {
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+      glow.addColorStop(0, "rgba(79, 224, 214, 0.065)");
+      glow.addColorStop(0.58, "rgba(28, 112, 116, 0.025)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawGrid(cx, cy, radius, compact) {
+      ctx.save();
+      ctx.lineCap = "round";
+
+      for (let ring = 1; ring <= 4; ring += 1) {
+        const ringRadius = radius * ring / 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringRadius, Math.PI, Math.PI * 2);
+        ctx.strokeStyle = ring === 4 ? "rgba(99, 238, 228, 0.47)" : "rgba(99, 238, 228, 0.20)";
+        ctx.lineWidth = ring === 4 ? 1.35 : 1;
+        ctx.stroke();
+      }
+
+      for (let degree = 0; degree <= 180; degree += 15) {
+        const end = polarPoint(cx, cy, radius, degree);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(end.x, end.y);
+        ctx.strokeStyle = degree % 30 === 0 ? "rgba(99, 238, 228, 0.21)" : "rgba(99, 238, 228, 0.08)";
+        ctx.lineWidth = degree % 30 === 0 ? 1 : 0.7;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(cx - radius, cy);
+      ctx.lineTo(cx + radius, cy);
+      ctx.strokeStyle = "rgba(99, 238, 228, 0.46)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(167, 225, 225, 0.58)";
+      ctx.font = `${compact ? 8 : 10}px ${getComputedStyle(document.documentElement).getPropertyValue("--font-mono")}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const angleStep = compact ? 45 : 30;
+      for (let degree = 0; degree <= 180; degree += angleStep) {
+        const point = polarPoint(cx, cy, radius + (compact ? 10 : 16), degree);
+        ctx.fillText(`${degree}°`, point.x, point.y);
+      }
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      for (let ring = 1; ring <= 4; ring += 1) {
+        const value = Math.round(state.maxRange * ring / 4);
+        ctx.fillStyle = "rgba(149, 210, 211, 0.48)";
+        ctx.fillText(`${value} cm`, cx + 6, cy - radius * ring / 4 + 1);
+      }
+
+      ctx.restore();
+    }
+
+    function drawSweep(cx, cy, radius, angle, timestamp) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+
+      const trailLength = 20;
+      for (let index = trailLength; index >= 0; index -= 1) {
+        const trailAngle = angle - state.direction * index * 0.85;
+        const end = polarPoint(cx, cy, radius, trailAngle);
+        const alpha = (1 - index / trailLength) * 0.06;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(end.x, end.y);
+        ctx.strokeStyle = `rgba(74, 255, 235, ${alpha})`;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+
+      const end = polarPoint(cx, cy, radius, angle);
+      const beamGradient = ctx.createLinearGradient(cx, cy, end.x, end.y);
+      beamGradient.addColorStop(0, "rgba(140, 255, 244, 0.25)");
+      beamGradient.addColorStop(0.72, "rgba(79, 224, 214, 0.9)");
+      beamGradient.addColorStop(1, "rgba(140, 255, 244, 1)");
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(end.x, end.y);
+      ctx.strokeStyle = beamGradient;
+      ctx.lineWidth = 2.2;
+      ctx.shadowColor = "rgba(79, 224, 214, 0.9)";
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(140, 255, 244, ${0.7 + Math.sin(timestamp / 130) * 0.18})`;
+      ctx.beginPath();
+      ctx.arc(end.x, end.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawStandbySweep(cx, cy, radius, timestamp) {
+      const angle = 90 + Math.sin(timestamp / 1800) * 28;
+      const end = polarPoint(cx, cy, radius * 0.38, angle);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(end.x, end.y);
+      ctx.strokeStyle = "rgba(79, 224, 214, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBlips(cx, cy, radius, timestamp) {
+      const visibleBlips = state.showTrail ? state.blips : state.blips.slice(-1);
+
+      ctx.save();
+      for (const blip of visibleBlips) {
+        const age = timestamp - blip.createdAt;
+        if (age < 0 || age > BLIP_LIFETIME_MS) continue;
+
+        const opacity = Math.max(0, 1 - age / BLIP_LIFETIME_MS);
+        const targetRadius = Math.min(radius, (blip.distance / state.maxRange) * radius);
+        const point = polarPoint(cx, cy, targetRadius, blip.angle);
+        const color = blip.threat ? "255, 93, 99" : "79, 224, 214";
+
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = `rgba(${color}, ${0.2 + opacity * 0.75})`;
+        ctx.shadowColor = `rgba(${color}, ${opacity})`;
+        ctx.shadowBlur = blip.threat ? 13 : 8;
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, blip.threat ? 3.8 : 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (blip === visibleBlips[visibleBlips.length - 1] && blip.threat) {
+          const pulse = 7 + (timestamp % 900) / 900 * 13;
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, pulse, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 93, 99, ${0.65 * (1 - (pulse - 7) / 13)})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawOrigin(cx, cy, timestamp) {
+      const pulse = 5 + Math.sin(timestamp / 260) * 1.4;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "rgba(140, 255, 244, 0.95)";
+      ctx.shadowColor = "rgba(79, 224, 214, 0.9)";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.createElement("div");
+      toast.className = `toast${isError ? " error" : ""}`;
+      toast.textContent = message;
+      dom.toastRegion.appendChild(toast);
+      window.setTimeout(() => toast.remove(), 4300);
+    }
+
+    function updateClock() {
+      dom.clock.textContent = new Date().toLocaleTimeString("ar-SA", { hour12: false });
+    }
+
+    function updateHealthIndicators() {
+      const age = performance.now() - state.lastPacketAt;
+      if (state.connected && state.lastPacketAt && age > 1600) {
+        setConnectionState("waiting", "متصل — لا توجد بيانات");
+      }
+      dom.lastUpdate.textContent = state.lastPacketAt ? `${Math.max(0, Math.round(age / 1000))}s` : "—";
+      state.samplesPerSecond = state.sampleCounter;
+      state.sampleCounter = 0;
+      dom.sampleRate.textContent = `${state.samplesPerSecond} pkt/s`;
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch {
+        showToast("تعذر تشغيل وضع ملء الشاشة.", true);
+      }
+    }
+
+    dom.connectButton.addEventListener("click", connectSerial);
+    dom.disconnectButton.addEventListener("click", disconnectSerial);
+    dom.clearButton.addEventListener("click", clearEvents);
+    dom.exportButton.addEventListener("click", exportEvents);
+    dom.fullscreenButton.addEventListener("click", toggleFullscreen);
+    dom.helpButton.addEventListener("click", () => dom.helpDialog.showModal());
+    dom.closeHelpButton.addEventListener("click", () => dom.helpDialog.close());
+    dom.helpDialog.addEventListener("click", event => {
+      if (event.target === dom.helpDialog) dom.helpDialog.close();
+    });
+
+    dom.rangeSelect.addEventListener("change", () => {
+      state.maxRange = Number(dom.rangeSelect.value);
+      if (state.threshold > state.maxRange) state.threshold = state.maxRange;
+      state.blips = [];
+      syncControlsFromState();
+      savePreferences();
+    });
+
+    dom.thresholdInput.addEventListener("input", () => {
+      state.threshold = Number(dom.thresholdInput.value);
+      dom.thresholdOutput.value = `${state.threshold} cm`;
+      savePreferences();
+    });
+
+    dom.trailToggle.addEventListener("change", () => {
+      state.showTrail = dom.trailToggle.checked;
+      savePreferences();
+    });
+
+    dom.soundToggle.addEventListener("change", async () => {
+      state.soundEnabled = dom.soundToggle.checked;
+      if (state.soundEnabled) {
+        try {
+          await ensureAudioContext();
+          showToast("تم تفعيل التنبيه الصوتي.");
+        } catch {
+          state.soundEnabled = false;
+          dom.soundToggle.checked = false;
+          showToast("المتصفح منع تشغيل الصوت.", true);
+        }
+      }
+      savePreferences();
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      dom.fullscreenButton.textContent = document.fullscreenElement ? "×" : "⛶";
+      dom.fullscreenButton.title = document.fullscreenElement ? "إنهاء ملء الشاشة" : "ملء الشاشة";
+    });
+
+    window.addEventListener("keydown", event => {
+      if (event.key === "Escape" && dom.helpDialog.open) dom.helpDialog.close();
+      if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && event.target === document.body) {
+        toggleFullscreen();
+      }
+    });
+
+    if ("serial" in navigator) {
+      navigator.serial.addEventListener("disconnect", event => {
+        if (event.target === state.port && !state.manualDisconnect) {
+          showToast("تم فصل كابل الأردوينو.", true);
+          finishDisconnect(true);
+        }
+      });
+    }
+
+    const resizeObserver = new ResizeObserver(resizeCanvas);
+    resizeObserver.observe(dom.radarStage);
+
+    loadPreferences();
+    checkBrowserSupport();
+    updateClock();
+    updateTelemetry();
+    setControlsConnected(false);
+    window.setInterval(updateClock, 1000);
+    window.setInterval(updateHealthIndicators, 1000);
+    requestAnimationFrame(drawRadarFrame);
+  </script>
+</body>
+</html>
